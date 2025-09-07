@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alumni Nexus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .dark-bg {
+            background-color: #121212;
+        }
+
+        .gray-text {
+            color: #b0b0b0;
+        }
+
+        .profile-pic {
+            width: 4rem;
+            height: 4rem;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .locked-college {
+            background-color: #2c2c2c;
+            color: #6b7280;
+            cursor: not-allowed;
+        }
+
+        .suggestion-item {
+            cursor: pointer;
+            padding: 8px 16px;
+        }
+
+        .suggestion-item:hover {
+            background-color: #2c2c2c;
+        }
+
+        .suggestion-item.locked {
+            color: #6b7280;
+            cursor: not-allowed;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: #1a1a1a;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            color: white;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-900 text-white flex flex-col min-h-screen">
+    <div id="app-container" class="flex flex-col flex-grow"></div>
+
+    <!-- Firebase Scripts -->
+    <script type="module">
+        import {
+            initializeApp
+        } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+        import {
+            getAuth,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signInWithCustomToken,
+            signInAnonymously,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc
+        } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js";
+
+        const appContainer = document.getElementById('app-container');
+        let app, db, auth, userId;
+
+        const firebaseConfig = {
+            apiKey: "DUMMY_API_KEY",
+            authDomain: "riteshproject-a3a00.firebaseapp.com",
+            projectId: "riteshproject-a3a00",
+            storageBucket: "riteshproject-a3a00.appspot.com",
+            messagingSenderId: "1091954899395",
+            appId: "1:1091954899395:web:f7fc7d1a4bfee46c696576",
+            measurementId: "G-FG3WMHML7C"
+        };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const COLLEGES = {
+            IITs: {
+                requiredLevel: 2,
+                colleges: [{ name: "IIT Kharagpur", alumni: [] },
+                { name: "IIT Bombay", alumni: [{ name: "Sundar Pichai", achievements: "CEO of Google, Lead Android, Chrome, Maps, and more.", projects: "Development of Chrome OS, founding of Project Fi.", currentDestination: "Mountain View, California" }, { name: "Nandan Nilekani", achievements: "Co-founder of Infosys, Chairman of UIDAI.", projects: "Aadhaar project, e-governance initiatives.", currentDestination: "Bengaluru, India" }] },
+                { name: "IIT Madras", alumni: [{ name: "Krishnan G. Iyer", achievements: "Co-founder of Qik, sold to Skype.", projects: "Mobile video collaboration tools.", currentDestination: "California, USA" }, { name: "Anand Rajaraman", achievements: "Co-founder of Kosmix (now WalmartLabs).", projects: "E-commerce and data science initiatives.", currentDestination: "Palo Alto, California" }] },
+                { name: "IIT Kanpur", alumni: [] },
+                { name: "IIT Delhi", alumni: [{ name: "Raghuram Rajan", achievements: "Former Governor of the Reserve Bank of India.", projects: "Financial reforms, academic research.", currentDestination: "Chicago, Illinois" }, { name: "Chetan Bhagat", achievements: "Best-selling author, columnist.", projects: "Popular fiction novels like Five Point Someone.", currentDestination: "Mumbai, India" }] },
+                { name: "IIT Roorkee", alumni: [] },
+                { name: "IIT Guwahati", alumni: [] },
+                { name: "IIT Hyderabad", alumni: [] },
+                { name: "IIT Ropar", alumni: [] },
+                { name: "IIT Bhubaneswar", alumni: [] },
+                { name: "IIT Indore", alumni: [] },
+                { name: "IIT Mandi", alumni: [] },
+                { name: "IIT Patna", alumni: [] },
+                { name: "IIT Jodhpur", alumni: [] },
+                { name: "IIT Gandhinagar", alumni: [] },
+                { name: "IIT Varanasi (BHU)", alumni: [] },
+                { name: "IIT Tirupati", alumni: [] },
+                { name: "IIT Palakkad", alumni: [] },
+                { name: "IIT Dhanbad (ISM)", alumni: [] },
+                { name: "IIT Dharwad", alumni: [] },
+                { name: "IIT Goa", alumni: [] },
+                { name: "IIT Jammu", alumni: [] },
+                { name: "IIT Bhilai", alumni: [] },
+                ]
+            },
+            NITs: {
+                requiredLevel: 1,
+                colleges: [{ name: "National Institute of Technology Tiruchirappalli (Tamil Nadu)", alumni: [{ name: "M. S. Sivasubramanian", achievements: "Chairman, Titan Company.", projects: "Expansion of Titan's watch and jewelry business.", currentDestination: "Chennai, India" }] },
+                { name: "National Institute of Technology Surathkal (Karnataka)", alumni: [{ name: "K. R. V. Subramanian", achievements: "CEO of a leading fintech company.", projects: "Digital banking solutions, financial technology.", currentDestination: "Singapore" }] },
+                { name: "National Institute of Technology Rourkela (Odisha)", alumni: [] },
+                { name: "National Institute of Technology Warangal (Telangana)", alumni: [] },
+                { name: "National Institute of Technology Kurukshetra (Haryana)", alumni: [] },
+                { name: "National Institute of Technology Calicut (Kerala)", alumni: [] },
+                { name: "Malaviya National Institute of Technology Jaipur (Rajasthan)", alumni: [] },
+                { name: "Dr. B R Ambedkar National Institute of Technology Jalandhar (Punjab)", alumni: [] },
+                { name: "Maulana Azad National Institute of Technology (Bhopal, Madhya Pradesh)", alumni: [] },
+                { name: "Motilal Nehru National Institute of Technology (Allahabad, Uttar Pradesh)", alumni: [] },
+                { name: "National Institute of Technology Durgapur (West Bengal)", alumni: [] },
+                { name: "National Institute of Technology Agartala (Tripura)", alumni: [] },
+                { name: "National Institute of Technology Meghalaya (Shillong, Meghalaya)", alumni: [] },
+                { name: "National Institute of Technology, Sikkim", alumni: [] },
+                { name: "National Institute of Technology, Puducherry", alumni: [] },
+                { name: "National Institute of Technology, Nagaland", alumni: [] },
+                { name: "National Institute of Technology, Mizoram", alumni: [] },
+                { name: "National Institute of Technology, Manipur", alumni: [] },
+                { name: "National Institute of Technology, Arunachal Pradesh", alumni: [] },
+                { name: "National Institute of Technology, Uttarakhand", alumni: [] },
+                { name: "National Institute of Technology, Goa", alumni: [] },
+                { name: "National Institute of Technology, Srinagar", alumni: [] },
+                { name: "National Institute of Technology, Patna", alumni: [] },
+                { name: "National Institute of Technology, Silchar", alumni: [] },
+                { name: "National Institute of Technology, Jamshedpur", alumni: [] },
+                ]
+            },
+            IIITs: {
+                requiredLevel: 2,
+                colleges: [{ name: "IIIT Hyderabad", alumni: [{ name: "Arvind Gupta", achievements: "Founder of a successful AI startup.", projects: "AI research and development.", currentDestination: "Hyderabad, India" }] },
+                { name: "IIIT Bangalore", alumni: [{ name: "Prashant Kumar", achievements: "Lead Data Scientist at a major tech firm.", projects: "Big data analytics, machine learning models.", currentDestination: "Bengaluru, India" }] },
+                { name: "ABV-IIITM Gwalior", alumni: [] },
+                { name: "IIITDM Jabalpur", alumni: [] },
+                { name: "IIITDM Kancheepuram", alumni: [] },
+                { name: "IIIT Allahabad", alumni: [] },
+                { name: "IIIT Delhi", alumni: [] },
+                { name: "IIIT Guwahati", alumni: [] },
+                { name: "IIIT Sri City, Chittoor", alumni: [] },
+                { name: "IIIT Vadodara", alumni: [] },
+                { name: "IIIT Kalyani", alumni: [] },
+                { name: "IIIT Una", alumni: [] },
+                { name: "IIIT Sonepat", alumni: [] },
+                { name: "IIIT Lucknow", alumni: [] },
+                { name: "IIIT Dharwad", alumni: [] },
+                { name: "IIIT Kottayam", alumni: [] },
+                { name: "IIIT Manipur", alumni: [] },
+                { name: "IIIT Kota", alumni: [] },
+                { name: "IIIT Nagpur", alumni: [] },
+                { name: "IIIT Pune", alumni: [] },
+                { name: "IIIT Bhagalpur", alumni: [] },
+                { name: "IIIT Bhopal", alumni: [] },
+                { name: "IIIT Agartala", alumni: [] },
+                { name: "IIIT Raichur", alumni: [] },
+                { name: "IIIT Ranchi", alumni: [] },
+                { name: "IIIT Surat", alumni: [] },
+                { name: "IIIT Kurnool", alumni: [] },
+                ]
+            },
+            GFTIs: {
+                requiredLevel: 1,
+                colleges: [{ name: "BIT Mesra", alumni: [{ name: "N. P. Singh", achievements: "CEO of Sony India.", projects: "Media and entertainment industry.", currentDestination: "Mumbai, India" }] },
+                { name: "DTU", alumni: [] },
+                { name: "Shri Mata Vaishno Devi University (SMVDU)", alumni: [] },
+                { name: "PEC Chandigarh", alumni: [] },
+                { name: "Assam University", alumni: [] },
+                ]
+            },
+            'Private Institutions': {
+                requiredLevel: 1,
+                colleges: [{ name: "BITS Pilani", alumni: [{ name: "Prakash V. Prabhu", achievements: "Senior Vice President at a global tech company.", projects: "Cloud computing and enterprise solutions.", currentDestination: "San Francisco, USA" }] },
+                { name: "BITS Hyderabad", alumni: [] },
+                { name: "BITS Goa", alumni: [] },
+                { name: "VIT Vellore", alumni: [{ name: "Rishi Kumar", achievements: "Founder of a social media marketing agency.", projects: "Digital content creation and advertising.", currentDestination: "Vellore, India" }] },
+                { name: "VIT Chennai", alumni: [] },
+                { name: "VIT Bhopal", alumni: [] },
+                { name: "Jaypee Noida", alumni: [] },
+                { name: "MIT (Manipal Institute of Technology)", alumni: [] },
+                { name: "SRM Chennai", alumni: [] },
+                { name: "MAIT Delhi", alumni: [] },
+                { name: "MSIT Delhi", alumni: [] },
+                { name: "LPU", alumni: [] },
+                { name: "Thapar Institute of Engineering Technology", alumni: [] },
+                { name: "LNMIT", alumni: [] },
+                { name: "UPES", alumni: [] },
+                { name: "Anna University", alumni: [] },
+                { name: "Shiv Nadar", alumni: [] },
+                { name: "RVCE", alumni: [] },
+                { name: "MSRIT", alumni: [] },
+                { name: "BMS", alumni: [] },
+                { name: "Symbiosis Institute of technology", alumni: [] },
+                { name: "COEP", alumni: [] },
+                { name: "PICT", alumni: [] },
+                { name: "VJTI", alumni: [] },
+                { name: "MIT (WPU)", alumni: [] },
+                { name: "DR. D.Y Patil", alumni: [] },
+                { name: "Banasthali", alumni: [] },
+                { name: "KIIT", alumni: [] },
+                ]
+            }
+        };
+
+        const USER_DATA_COLLECTION = 'profiles';
+        const CGPA_LEVELS = {
+            'Level 1': {
+                min: 6.5,
+                max: 6.9
+            },
+            'Level 2': {
+                min: 7.0,
+                max: 7.5
+            },
+            'Level 3': {
+                min: 7.6,
+                max: 10.0
+            }
+        };
+
+        let appState = {
+            currentPage: 'login',
+            user: {
+                type: null,
+                cgpa: null,
+                name: 'Guest',
+                profilePic: 'https://placehold.co/150x150/ffffff/000000?text=P',
+                dob: '',
+                gender: '',
+                projects: '',
+                isSubscribed: false
+            },
+            selectedCollege: null,
+            searchQuery: '',
+            showProfileModal: false,
+            showMessagesModal: false
+        };
+
+        async function initializeAppAndAuth() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        await loadUserProfile(userId);
+                        renderApp();
+                    } else {
+                        userId = null;
+                        renderApp();
+                    }
+                });
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Firebase initialization or authentication failed: ", error);
+                renderApp(); // Render the app even if auth fails
+            }
+        }
+
+        async function loadUserProfile(uid) {
+            const userDocRef = doc(db, 'artifacts', appId, 'users', uid, USER_DATA_COLLECTION, uid);
+            try {
+                const docSnap = await getDoc(userDocRef);
+                if (docSnap.exists()) {
+                    appState.user = {
+                        ...appState.user,
+                        ...docSnap.data()
+                    };
+                }
+            } catch (error) {
+                console.error("Error loading user profile:", error);
+            }
+        }
+
+        async function saveUserProfile() {
+            if (!userId) {
+                console.error("User ID not available, cannot save profile.");
+                return;
+            }
+            const userDocRef = doc(db, 'artifacts', appId, 'users', userId, USER_DATA_COLLECTION, userId);
+            try {
+                await setDoc(userDocRef, appState.user, {
+                    merge: true
+                });
+                console.log("Profile saved successfully!");
+            } catch (error) {
+                console.error("Error saving user profile:", error);
+            }
+        }
+
+        function getCGPALevel(cgpa) {
+            if (cgpa >= 7.6) return 'Level 3';
+            if (cgpa >= 7.0) return 'Level 2';
+            if (cgpa >= 6.5) return 'Level 1';
+            return 'Unrestricted'; // For login-only, no CGPA needed
+        }
+
+        function isCollegeAccessible(college) {
+            if (appState.user.type !== 'student' || appState.user.cgpa === null) return true;
+            const userLevel = getCGPALevel(appState.user.cgpa);
+            const requiredLevel = `Level ${college.requiredLevel}`;
+            if (userLevel === 'Level 3') return true;
+            if (userLevel === 'Level 2') return requiredLevel === 'Level 1' || requiredLevel === 'Level 2';
+            if (userLevel === 'Level 1') return requiredLevel === 'Level 1';
+            return false;
+        }
+
+        function renderApp() {
+            appContainer.innerHTML = '';
+            if (appState.currentPage === 'login') {
+                appContainer.innerHTML = renderLogin();
+            } else {
+                appContainer.innerHTML = `
+                    <div class="flex flex-col md:flex-row flex-grow">
+                        <!-- Sidebar -->
+                        <aside class="md:w-64 bg-gray-800 p-4 border-r border-gray-700 flex flex-col items-start md:items-stretch">
+                            <div class="flex items-center space-x-2 p-2 mb-4">
+                                <button id="profile-btn">
+                                    <img src="${appState.user.profilePic}" alt="Profile" class="profile-pic">
+                                </button>
+                                <span class="hidden md:inline-block font-bold">${appState.user.name}</span>
+                            </div>
+                            <nav class="flex flex-col space-y-2 w-full">
+                                ${Object.keys(COLLEGES).map(category => `
+                                    <button class="w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors" onclick="goToPage('${category}')">
+                                        ${category}
+                                    </button>
+                                `).join('')}
+                                <button class="w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors" onclick="goToPage('networking')">
+                                    Networking
+                                </button>
+                            </nav>
+                        </aside>
+                        <!-- Main Content -->
+                        <main class="flex-grow p-4 md:p-8 flex flex-col">
+                            <header class="flex flex-col md:flex-row items-center justify-between mb-6 space-y-4 md:space-y-0">
+                                <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500">
+                                    Alumni Nexus
+                                </h1>
+                                <div class="relative w-full md:w-1/2">
+                                    <input type="text" id="search-input" placeholder="Search for colleges..." value="${appState.searchQuery}"
+                                        class="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors" />
+                                    <ul id="search-suggestions" class="absolute z-10 w-full bg-gray-800 rounded-lg mt-1 max-h-60 overflow-y-auto hidden"></ul>
+                                </div>
+                            </header>
+                            <div id="main-content" class="flex-grow"></div>
+                        </main>
+                    </div>
+                `;
+                const mainContent = document.getElementById('main-content');
+                const searchInput = document.getElementById('search-input');
+                const suggestionsList = document.getElementById('search-suggestions');
+
+                searchInput.addEventListener('input', () => {
+                    const query = searchInput.value.toLowerCase();
+                    appState.searchQuery = query;
+                    suggestionsList.innerHTML = '';
+                    if (query.length > 0) {
+                        const allColleges = Object.entries(COLLEGES).flatMap(([category, data]) => data.colleges.map(c => ({
+                            ...c,
+                            category
+                        })));
+                        const filtered = allColleges.filter(c => c.name.toLowerCase().includes(query));
+                        if (filtered.length > 0) {
+                            suggestionsList.classList.remove('hidden');
+                            filtered.forEach(college => {
+                                const categoryData = COLLEGES[college.category];
+                                const isLocked = !isCollegeAccessible({ requiredLevel: categoryData.requiredLevel });
+                                const item = document.createElement('li');
+                                item.textContent = college.name;
+                                item.classList.add('suggestion-item', 'rounded-lg');
+                                if (isLocked) {
+                                    item.classList.add('locked');
+                                }
+                                item.onclick = () => {
+                                    if (!isLocked) {
+                                        selectCollege(college.name, college.category);
+                                    } else {
+                                        showMessage("This college is currently inaccessible due to your CGPA level.");
+                                    }
+                                    suggestionsList.classList.add('hidden');
+                                };
+                                suggestionsList.appendChild(item);
+                            });
+                        } else {
+                            suggestionsList.classList.add('hidden');
+                        }
+                    } else {
+                        suggestionsList.classList.add('hidden');
+                    }
+                });
+
+                document.getElementById('profile-btn').addEventListener('click', () => {
+                    appState.showProfileModal = true;
+                    renderApp();
+                });
+
+                if (appState.currentPage === 'alumni-list') {
+                    mainContent.innerHTML = renderAlumniList();
+                } else if (appState.currentPage === 'networking') {
+                    mainContent.innerHTML = renderNetworkingPage();
+                } else {
+                    mainContent.innerHTML = renderCategoryList();
+                }
+
+                if (appState.showProfileModal) {
+                    appContainer.appendChild(renderProfileModal());
+                }
+                if (appState.showMessagesModal) {
+                    appContainer.appendChild(renderMessagesModal());
+                }
+            }
+        }
+
+        function renderLogin() {
+            return `
+                <div class="flex-grow flex items-center justify-center p-4">
+                    <div class="w-full max-w-sm p-8 bg-gray-800 rounded-xl shadow-lg text-center">
+                        <h1 class="text-4xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500">
+                            Alumni Nexus
+                        </h1>
+                        <p class="mb-6 gray-text">Login or Register to access Alumni Nexus.</p>
+                        <div class="space-y-4">
+                            <input type="email" id="login-email" placeholder="Email" class="w-full p-3 rounded-lg bg-gray-900 border border-gray-700 text-white" />
+                            <input type="password" id="login-password" placeholder="Password" class="w-full p-3 rounded-lg bg-gray-900 border border-gray-700 text-white" />
+                            <button class="w-full py-3 rounded-lg font-semibold bg-blue-600 hover:bg-blue-700 transition-colors" onclick="handleEmailLogin()">
+                                Login
+                            </button>
+                            <button class="w-full py-3 rounded-lg font-semibold bg-green-600 hover:bg-green-700 transition-colors" onclick="handleRegister()">
+                                Register
+                            </button>
+                            <div class="mt-4 text-sm gray-text">Or login as:</div>
+                            <button class="w-full py-3 rounded-lg font-semibold bg-gray-600 hover:bg-gray-700 transition-colors" onclick="handleLogin('student')">
+                                Student
+                            </button>
+                            <button class="w-full py-3 rounded-lg font-semibold bg-gray-600 hover:bg-gray-700 transition-colors" onclick="handleLogin('alumni')">
+                                Prestige Alumni
+                            </button>
+                            <button class="w-full py-3 rounded-lg font-semibold bg-gray-600 hover:bg-gray-700 transition-colors" onclick="handleLogin('college')">
+                                College
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Add registration handler
+        async function handleRegister() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                userId = userCredential.user.uid;
+                // Save initial profile to Firestore
+                appState.user.name = email.split('@')[0];
+                appState.user.type = 'student';
+                await saveUserProfile();
+                appState.currentPage = 'IITs';
+                renderApp();
+            } catch (error) {
+                showMessage("Registration failed: " + error.message);
+            }
+        }
+
+        // Update login handler to use Firebase Auth
+        async function handleEmailLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                userId = userCredential.user.uid;
+                await loadUserProfile(userId);
+                appState.currentPage = 'IITs';
+                renderApp();
+            } catch (error) {
+                showMessage("Login failed: " + error.message);
+            }
+        }
+
+        function renderCategoryList() {
+            const currentCategory = appState.currentPage;
+            const categoryData = COLLEGES[currentCategory];
+            if (!categoryData) {
+                return `<div class="p-8 text-center text-gray-500">Select a category from the sidebar.</div>`;
+            }
+
+            return `
+                <div class="p-4">
+                    <h2 class="text-2xl font-semibold mb-4">${currentCategory}</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${categoryData.colleges.map(college => {
+                            const isLocked = !isCollegeAccessible({ requiredLevel: categoryData.requiredLevel });
+                            const cardClass = isLocked ? 'locked-college' : 'bg-gray-800 hover:bg-gray-700 transition-colors';
+                            return `
+                                <button class="p-6 rounded-xl shadow-lg text-left ${cardClass}" onclick="selectCollege('${college.name}', '${currentCategory}')">
+                                    <h3 class="text-lg font-semibold">${college.name}</h3>
+                                    <p class="text-sm mt-1 text-gray-400">
+                                        ${isLocked ? `Required CGPA: ${CGPA_LEVELS[`Level ${categoryData.requiredLevel}`].min} & onwards` : 'Click to view alumni'}
+                                    </p>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAlumniList() {
+            const college = appState.selectedCollege;
+            if (!college) {
+                appState.currentPage = 'IITs';
+                return renderCategoryList();
+            }
+            return `
+                <div class="p-4">
+                    <button class="mb-4 text-blue-400 hover:text-blue-300 transition-colors" onclick="goToPage('${college.parentCategory}')">&larr; Back to Colleges</button>
+                    <h2 class="text-3xl font-bold mb-6">${college.name} Alumni</h2>
+                    <div class="space-y-6">
+                        ${college.alumni.length > 0 ? college.alumni.map(alumnus => `
+                            <div class="bg-gray-800 p-6 rounded-xl shadow-lg flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-6">
+                                <img src="https://placehold.co/128x128/333333/ffffff?text=${alumnus.name.split(' ').map(n => n[0]).join('')}" alt="${alumnus.name}" class="rounded-full w-24 h-24 flex-shrink-0">
+                                <div class="flex-grow">
+                                    <h3 class="text-xl font-semibold">${alumnus.name}</h3>
+                                    <p class="text-sm gray-text mt-1">Current: ${alumnus.currentDestination}</p>
+                                    <div class="mt-4 text-sm space-y-2">
+                                        <p><span class="font-semibold text-gray-400">Achievements:</span> ${alumnus.achievements}</p>
+                                        <p><span class="font-semibold text-gray-400">Projects:</span> ${alumnus.projects}</p>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 mt-4">
+                                        <button class="py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors" onclick="showMessageModal()">Message</button>
+                                        <button class="py-2 px-4 rounded-lg bg-purple-600 hover:bg-purple-700 transition-colors disabled:opacity-50"
+                                            ${!appState.user.isSubscribed ? 'disabled' : ''} onclick="scheduleCall('${alumnus.name}')">
+                                            Schedule Call
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('') : '<p class="text-center gray-text">No alumni listed for this college.</p>'}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNetworkingPage() {
+            return `
+                <div class="p-4">
+                    <h2 class="text-3xl font-bold mb-6">Networking Hub</h2>
+                    <p class="gray-text mb-4">Search for users and connect with them.</p>
+                    <div class="relative mb-6">
+                        <input type="text" placeholder="Search for alumni by name..."
+                            class="w-full p-3 rounded-lg bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors" />
+                    </div>
+                    <div class="bg-gray-800 p-6 rounded-xl">
+                        <h3 class="text-lg font-semibold mb-2">My Network</h3>
+                        <p class="text-sm gray-text">You haven't connected with anyone yet. Use the search bar to find and connect with alumni.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderProfileModal() {
+            const user = appState.user;
+            const currentLevel = getCGPALevel(user.cgpa);
+            return `
+                <div class="modal-overlay" onclick="closeModal()">
+                    <div class="modal-content w-full max-w-3xl" onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between pb-4 border-b border-gray-700 mb-4">
+                            <h2 class="text-xl font-semibold">Update Profile</h2>
+                            <button class="text-2xl text-gray-500 hover:text-white" onclick="closeModal()">&times;</button>
+                        </div>
+                        <div class="flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6">
+                            <div class="flex flex-col items-center space-y-4">
+                                <img src="${user.profilePic}" alt="Profile" class="profile-pic w-32 h-32 md:w-48 md:h-48">
+                                <label class="cursor-pointer py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors">
+                                    Upload Pic
+                                    <input type="file" id="profile-pic-upload" class="hidden">
+                                </label>
+                            </div>
+                            <div class="flex-grow space-y-4 w-full">
+                                <div>
+                                    <label class="block text-sm font-semibold mb-1">Name</label>
+                                    <input type="text" id="profile-name" value="${user.name}" class="w-full p-2 rounded-lg bg-gray-900 border border-gray-700">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold mb-1">CGPA</label>
+                                    <input type="number" id="profile-cgpa" value="${user.cgpa}" min="0" max="10" step="0.1" class="w-full p-2 rounded-lg bg-gray-900 border border-gray-700">
+                                    <p class="text-xs text-gray-400 mt-1">Current Level: ${currentLevel}</p>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-semibold mb-1">Date of Birth</label>
+                                        <input type="date" id="profile-dob" value="${user.dob}" class="w-full p-2 rounded-lg bg-gray-900 border border-gray-700">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold mb-1">Gender</label>
+                                        <select id="profile-gender" class="w-full p-2 rounded-lg bg-gray-900 border border-gray-700">
+                                            <option value="">Select...</option>
+                                            <option value="Male" ${user.gender === 'Male' ? 'selected' : ''}>Male</option>
+                                            <option value="Female" ${user.gender === 'Female' ? 'selected' : ''}>Female</option>
+                                            <option value="Other" ${user.gender === 'Other' ? 'selected' : ''}>Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold mb-1">Projects (Upload Links)</label>
+                                    <textarea id="profile-projects" rows="4" class="w-full p-2 rounded-lg bg-gray-900 border border-gray-700">${user.projects}</textarea>
+                                </div>
+                                <div class="bg-gray-900 p-4 rounded-lg border border-gray-700">
+                                    <h3 class="text-base font-semibold mb-2">Subscription</h3>
+                                    <p class="text-sm gray-text mb-2">Free for 1st year students. After that, a subscription fee of ₹149 per year applies to enable 'Schedule Call' access.</p>
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" id="profile-subscription" class="form-checkbox h-4 w-4 text-blue-600 rounded" ${user.isSubscribed ? 'checked' : ''}>
+                                        <span class="text-sm">Subscribe to premium features</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-6 text-right">
+                            <button class="py-2 px-6 rounded-lg font-semibold bg-green-600 hover:bg-green-700 transition-colors" onclick="saveProfileChanges()">
+                                Save Changes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderMessagesModal() {
+            return `
+                <div class="modal-overlay" onclick="closeModal()">
+                    <div class="modal-content w-full max-w-4xl" onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between pb-4 border-b border-gray-700 mb-4">
+                            <h2 class="text-xl font-semibold">Messages</h2>
+                            <button class="text-2xl text-gray-500 hover:text-white" onclick="closeModal()">&times;</button>
+                        </div>
+                        <div class="flex h-96">
+                            <!-- Sidebar -->
+                            <div class="w-1/3 bg-gray-800 rounded-l-lg p-4 space-y-2 overflow-y-auto">
+                                <div class="p-3 bg-gray-700 rounded-lg cursor-pointer">
+                                    <h3 class="font-semibold">Project Group</h3>
+                                    <p class="text-xs gray-text truncate">Working on Project Spark...</p>
+                                </div>
+                                <div class="p-3 bg-gray-900 rounded-lg cursor-pointer hover:bg-gray-700 transition-colors">
+                                    <h3 class="font-semibold">Alumni Jane Doe</h3>
+                                    <p class="text-xs gray-text truncate">Let me know if you need more...</p>
+                                </div>
+                            </div>
+                            <!-- Chat area -->
+                            <div class="w-2/3 flex flex-col p-4 bg-gray-900 rounded-r-lg">
+                                <div class="flex-grow overflow-y-auto space-y-4 p-2">
+                                    <div class="flex justify-start">
+                                        <div class="bg-gray-800 p-3 rounded-xl max-w-[80%]">
+                                            <p class="text-sm">Hi, I have a question about your project on AI.</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-end">
+                                        <div class="bg-blue-600 p-3 rounded-xl max-w-[80%]">
+                                            <p class="text-sm">Hello! I'd be happy to help. What would you like to know?</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-4 flex space-x-2">
+                                    <input type="text" placeholder="Type a message..." class="flex-grow p-2 rounded-lg bg-gray-800 border border-gray-700">
+                                    <button class="py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors">Send</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showMessage(message) {
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content max-w-sm text-center">
+                    <p class="text-lg">${message}</p>
+                    <button class="mt-4 py-2 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors" onclick="this.parentNode.parentNode.remove()">OK</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function handleLogin(userType) {
+            appState.user.type = userType;
+            if (userType === 'student') {
+                appState.currentPage = 'IITs';
+            } else {
+                appState.currentPage = 'networking';
+            }
+            // Simulate random CGPA for new students
+            if (userType === 'student' && !appState.user.cgpa) {
+                appState.user.cgpa = (Math.random() * (8.5 - 6.0) + 6.0).toFixed(1);
+            }
+            saveUserProfile();
+            renderApp();
+        }
+
+        function goToPage(page) {
+            appState.currentPage = page;
+            appState.selectedCollege = null;
+            renderApp();
+        }
+
+        function selectCollege(collegeName, parentCategory) {
+            const college = COLLEGES[parentCategory].colleges.find(c => c.name === collegeName);
+            if (college) {
+                const categoryData = COLLEGES[parentCategory];
+                if (isCollegeAccessible({ requiredLevel: categoryData.requiredLevel })) {
+                    appState.selectedCollege = { ...college, parentCategory };
+                    appState.currentPage = 'alumni-list';
+                    renderApp();
+                } else {
+                    showMessage("This college is currently inaccessible due to your CGPA level.");
+                }
+            }
+        }
+
+        function closeModal() {
+            appState.showProfileModal = false;
+            appState.showMessagesModal = false;
+            renderApp();
+        }
+
+        function saveProfileChanges() {
+            const nameInput = document.getElementById('profile-name');
+            const cgpaInput = document.getElementById('profile-cgpa');
+            const dobInput = document.getElementById('profile-dob');
+            const genderInput = document.getElementById('profile-gender');
+            const projectsInput = document.getElementById('profile-projects');
+            const subscriptionCheck = document.getElementById('profile-subscription');
+
+            appState.user.name = nameInput.value;
+            appState.user.cgpa = parseFloat(cgpaInput.value);
+            appState.user.dob = dobInput.value;
+            appState.user.gender = genderInput.value;
+            appState.user.projects = projectsInput.value;
+            appState.user.isSubscribed = subscriptionCheck.checked;
+            
+            saveUserProfile();
+            closeModal();
+            renderApp();
+        }
+
+        function showMessageModal() {
+            appState.showMessagesModal = true;
+            renderApp();
+        }
+
+        function scheduleCall(alumniName) {
+            if (appState.user.isSubscribed) {
+                showMessage(`Scheduling a call with ${alumniName}. We'll notify you with a confirmation.`);
+            } else {
+                showMessage("Subscription required to schedule a call. Please subscribe in your profile settings.");
+            }
+        }
+
+        window.goToPage = goToPage;
+        window.handleLogin = handleLogin;
+        window.selectCollege = selectCollege;
+        window.closeModal = closeModal;
+        window.saveProfileChanges = saveProfileChanges;
+        window.showMessageModal = showMessageModal;
+        window.scheduleCall = scheduleCall;
+        window.handleRegister = handleRegister;
+        
+        // Initialize the application
+        initializeAppAndAuth();
+    </script>
+</body>
+</html>
